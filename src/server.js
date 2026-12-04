@@ -58,27 +58,42 @@ function upstreamUrl(resource, type, id, prefix = upstreamPrefix) {
 
 // Competizioni supportate. Il titolo EasySports ha la forma "⚽ Paese - Lega : Casa vs Ospite";
 // i riconoscimenti sono volutamente stretti (niente Serie C, Bundesliga austriaca, AFC/CAF Champions League, ecc.).
-// Accetta sia "Paese - Lega :" (vecchio formato) sia "Lega Paese :" (nuovo formato EasySports).
+// Accetta "Paese - Lega :", "Lega Paese :", "Lega (Paese) :", "Lega Paese - Round 14 :" e simili
+// (separatori diversi, giornata prima dei due punti, nome del paese in italiano o inglese).
+// Resta stretto su ciò che segue il paese: "Serie A Italy U20 :" o "Premier League 2 England :" NON passano.
+const SEP = '[\\s\\-–—,/|()·•]*';
+const ROUND = '(?:[\\s\\-–—(]*(?:round|matchday|gameweek|week|giornata|md|r)\\s*\\d+\\)?)?';
+const TERM = '\\s*(?:[:|–—]|-(?![\\p{L}\\d]))';
 const withCountry = (country, league) =>
-  new RegExp(`\\b(?:${country}\\s*-?\\s*${league}|${league}\\s*-?\\s*${country})\\s*:`, 'i');
+  new RegExp(`\\b(?:(?:${country})${SEP}${league}|${league}${SEP}(?:${country}))\\)?${ROUND}${TERM}`, 'iu');
+
+// Titolo senza paese ("Serie A : Bologna 🇮🇹 vs Roma 🇮🇹"): vale solo se compare la bandiera del paese giusto,
+// così "Serie A" brasiliana (🇧🇷) o una "Premier League" straniera restano escluse.
+const bareLeague = league => new RegExp(`\\b${league}${ROUND}${TERM}`, 'iu');
+const flag = (...codePoints) => new RegExp(String.fromCodePoint(...codePoints));
+const FLAG_IT = flag(0x1F1EE, 0x1F1F9);
+const FLAG_FR = flag(0x1F1EB, 0x1F1F7);
+const FLAG_DE = flag(0x1F1E9, 0x1F1EA);
+const FLAG_ES = flag(0x1F1EA, 0x1F1F8);
+const FLAG_ENGLAND = flag(0x1F3F4, 0xE0067, 0xE0062, 0xE0065, 0xE006E, 0xE0067, 0xE007F);
 
 const LEAGUES = [
-  { key: 'serie-a', label: 'Serie A', re: withCountry('Italy', 'Serie\\s*A') },
-  { key: 'serie-b', label: 'Serie B', re: withCountry('Italy', 'Serie\\s*B') },
-  { key: 'champions-league', label: 'Champions League', re: /\bUEFA\s*Champions\s*League\s*:/i },
-  { key: 'europa-league', label: 'Europa League', re: /\bUEFA\s*Europa\s*League\s*:/i },
-  { key: 'premier-league', label: 'Premier League', re: withCountry('England', 'Premier\\s*League') },
-  { key: 'ligue-1', label: 'Ligue 1', re: withCountry('France', 'Ligue\\s*1') },
-  { key: 'bundesliga', label: 'Bundesliga', re: withCountry('Germany', 'Bundesliga') },
-  { key: 'la-liga', label: 'La Liga', re: withCountry('Spain', 'La\\s*?Liga') }
+  { key: 'serie-a', label: 'Serie A', re: withCountry('Ital(?:y|ia)', 'Serie\\s*A'), bare: bareLeague('Serie\\s*A'), flag: FLAG_IT },
+  { key: 'serie-b', label: 'Serie B', re: withCountry('Ital(?:y|ia)', 'Serie\\s*B'), bare: bareLeague('Serie\\s*B'), flag: FLAG_IT },
+  { key: 'champions-league', label: 'Champions League', re: /\bUEFA\s*Champions\s*League\s*(?:[:|–—]|-(?![\p{L}\d]))/iu },
+  { key: 'europa-league', label: 'Europa League', re: /\bUEFA\s*Europa\s*League\s*(?:[:|–—]|-(?![\p{L}\d]))/iu },
+  { key: 'premier-league', label: 'Premier League', re: withCountry('England|Inghilterra', 'Premier\\s*League'), bare: bareLeague('Premier\\s*League'), flag: FLAG_ENGLAND },
+  { key: 'ligue-1', label: 'Ligue 1', re: withCountry('France|Francia', 'Ligue\\s*1'), bare: bareLeague('Ligue\\s*1'), flag: FLAG_FR },
+  { key: 'bundesliga', label: 'Bundesliga', re: withCountry('Germany|Germania', 'Bundesliga'), bare: bareLeague('Bundesliga'), flag: FLAG_DE },
+  { key: 'la-liga', label: 'La Liga', re: withCountry('Spain|Spagna|Espa[nñ]a', 'La\\s*?Liga'), bare: bareLeague('La\\s*?Liga'), flag: FLAG_ES }
 ];
 const LEAGUE_KEYS = LEAGUES.map(l => l.key);
-const LEAGUE_STRIP_RE = new RegExp(`^.*?(?:${LEAGUES.map(l => l.re.source).join('|')})\\s*`, 'iu');
+const LEAGUE_STRIP_RE = new RegExp(`^.*?(?:${LEAGUES.flatMap(l => [l.re.source, ...(l.bare ? [l.bare.source] : [])]).join('|')})\\s*`, 'iu');
 
 function leagueOf(meta) {
   const name = meta?.name;
   if (typeof name !== 'string' || /women|femminile/i.test(name)) return undefined;
-  return LEAGUES.find(l => l.re.test(name))?.key;
+  return LEAGUES.find(l => l.re.test(name) || (l.bare && l.flag.test(name) && l.bare.test(name)))?.key;
 }
 const isSupportedEvent = meta => Boolean(leagueOf(meta));
 
@@ -416,6 +431,22 @@ function buildManifest(req) {
 
 app.get('/', (_req, res) => res.json({ name: 'Calcio Live addon', manifest: '/manifest.json', configure: '/configure' }));
 app.get('/health', (_req, res) => res.json({ ok: true, version: VERSION, logo: LOGO_HASH, upstreamConfigured: Boolean(upstreamPrefix) }));
+// Diagnostica: mostra quali titoli EasySports vengono riconosciuti e quali scartati (utile se una lega sparisce).
+app.get('/debug/events', async (req, res) => {
+  try {
+    const data = await fetchJson(upstreamUrl('catalog', 'Live Sports', 'soccer', req.upstreamPrefix || upstreamPrefix));
+    const metas = Array.isArray(data?.metas) ? data.metas : [];
+    const perLega = {};
+    const scartati = [];
+    for (const m of metas) {
+      const key = leagueOf(m);
+      if (key) perLega[key] = (perLega[key] || 0) + 1;
+      else scartati.push(String(m?.name ?? m?.title ?? ''));
+    }
+    const sospetti = scartati.filter(n => /serie\s*a|premier|ital|england|inghilterra/i.test(n));
+    res.json({ totaleUpstream: metas.length, riconosciuti: Object.values(perLega).reduce((a, b) => a + b, 0), perLega, sospettiScartati: sospetti.slice(0, 100), altriScartati: scartati.filter(n => !sospetti.includes(n)).slice(0, 100) });
+  } catch (e) { res.status(502).json({ error: String(e?.message || e) }); }
+});
 app.get('/logo.png', (_req, res) => {
   res.set('Cache-Control', 'public, max-age=300');
   res.sendFile(LOGO_PATH);
