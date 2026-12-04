@@ -225,9 +225,21 @@ const CHAMPIONS_ALIASES = {
   'olympique lyonnais': 'lyon', 'stade rennais': 'rennes', 'stade rennais fc': 'rennes', 'nec': 'nec-nijmegen',
   'rc lens': 'lens', 'losc lille': 'lille', 'lask linz': 'lask', 'fc porto': 'porto', 'como 1907': 'como',
   // Ligue 1: "FC" viene scartato dal nome, quindi "Paris FC" diventa "paris"; "Brest" non combacia con "Stade Brestois 29".
-  'paris': 'paris-fc', 'brest': 'stade-brestois-29', 'stade brestois': 'stade-brestois-29'
+  'paris': 'paris-fc', 'brest': 'stade-brestois-29', 'stade brestois': 'stade-brestois-29',
+  // Bundesliga: nomi inglesi/tedeschi alternativi usati da EasySports.
+  'bayern munich': 'bayern-munich', 'borussia monchengladbach': 'borussia-m-gladbach', 'monchengladbach': 'borussia-m-gladbach',
+  'borussia mgladbach': 'borussia-m-gladbach', 'mgladbach': 'borussia-m-gladbach', 'gladbach': 'borussia-m-gladbach',
+  'sv elversberg': 'elversberg-saar', 'sv 07 elversberg': 'elversberg-saar', 'elversberg': 'elversberg-saar',
+  'hamburg': 'hamburger-sv', 'hsv': 'hamburger-sv', 'hamburger sv': 'hamburger-sv', 'cologne': 'koln', 'koln': 'koln',
+  'paderborn': 'paderborn-07', 'paderborn 07': 'paderborn-07', 'sc paderborn 07': 'paderborn-07',
+  'schalke': 'schalke-04', 'schalke 04': 'schalke-04', 'fc schalke 04': 'schalke-04'
 };
-const SLUG_VARIANTS = { 'bodo-glimt': ['bod-glimt'], 'bod-glimt': ['bodo-glimt'] };
+// Grafie alternative dei file: si accettano entrambe (anche i refusi presenti nei nomi file, se li correggi funziona uguale).
+const SLUG_VARIANTS = {
+  'bodo-glimt': ['bod-glimt'], 'bod-glimt': ['bodo-glimt'],
+  'bayern-munich': ['bayern-munchen'], 'bayern-munchen': ['bayern-munich'],
+  'schalke-04': ['shalke-04'], 'paderborn-07': ['padeborn-07']
+};
 const LATIN_FIX = { 'ø': 'o', 'Ø': 'o', 'ð': 'd', 'đ': 'd', 'ł': 'l', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe' };
 
 // Copertine locali di una competizione: cartella con file "squadra-casa_vs_squadra-ospite.webp".
