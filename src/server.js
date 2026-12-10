@@ -303,7 +303,7 @@ const COVER_FOLDERS = {
   'serie-b': 'serie-b',
   'champions-league': 'champions',
   'europa-league': 'europa',
-  'conference-league': 'conference'
+  'conference-league': 'conference',
   'premier-league': 'premier-league',
   'ligue-1': 'ligue-1',
   'bundesliga': 'bundesliga',
