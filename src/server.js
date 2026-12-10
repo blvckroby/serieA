@@ -82,6 +82,7 @@ const LEAGUES = [
   { key: 'serie-b', label: 'Serie B', re: withCountry('Ital(?:y|ia)', 'Serie\\s*B'), bare: bareLeague('Serie\\s*B'), flag: FLAG_IT },
   { key: 'champions-league', label: 'Champions League', re: /\bUEFA\s*Champions\s*League\s*(?:[:|–—]|-(?![\p{L}\d]))/iu },
   { key: 'europa-league', label: 'Europa League', re: /\bUEFA\s*Europa\s*League\s*(?:[:|–—]|-(?![\p{L}\d]))/iu },
+  { key: 'conference-league', label: 'Conference League', re: /\bUEFA\s*Conference\s*League\s*(?:[:|–—]|-(?![\p{L}\d]))/iu },
   { key: 'premier-league', label: 'Premier League', re: withCountry('England|Inghilterra', 'Premier\\s*League'), bare: bareLeague('Premier\\s*League'), flag: FLAG_ENGLAND },
   { key: 'ligue-1', label: 'Ligue 1', re: withCountry('France|Francia', 'Ligue\\s*1'), bare: bareLeague('Ligue\\s*1'), flag: FLAG_FR },
   { key: 'bundesliga', label: 'Bundesliga', re: withCountry('Germany|Germania', 'Bundesliga'), bare: bareLeague('Bundesliga'), flag: FLAG_DE },
